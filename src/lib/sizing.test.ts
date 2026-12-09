@@ -33,6 +33,7 @@ describe("impactFromOrder", () => {
     expect(impact.impactUsd).toBeCloseTo(2);
   });
 });
+describe("fundingDragUsd", () => {
   it("computes 24h drag", () => {
     const d = fundingDragUsd(3000, 0.0001, "long", 3);
     expect(d.payer).toBe("long");
