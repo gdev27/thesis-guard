@@ -14,7 +14,7 @@ export function isMintAddress(value: string): boolean {
 export function isSolAsset(asset: string): boolean {
   const trimmed = asset.trim();
   const lower = trimmed.toLowerCase();
-  return lower === "sol" || lower === "wsol" || trimmed === WSOL_MINT;
+  return lower === "sol" || lower === "wsol" || lower === "solana" || trimmed === WSOL_MINT;
 }
 
 export function resolveAssetInput(asset: string): {

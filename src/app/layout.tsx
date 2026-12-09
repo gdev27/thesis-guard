@@ -8,14 +8,21 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "ThesisGuard",
-  description: "Manual TA devil's advocate & trade journal agent powered by CoinGecko.",
+  description: "Deterministic evidence, sizing, and an adversarial memo for a Solana thesis.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-zinc-950 text-zinc-100">
-        <WalletProviders>{children}</WalletProviders>
+      <body className="flex min-h-full flex-col">
+        <WalletProviders>
+          <div className="flex min-h-full flex-1 flex-col">
+            {children}
+            <footer className="border-t border-[var(--line)] px-6 py-4 text-center font-mono text-[11px] tracking-[0.18em] text-[var(--muted)] uppercase">
+              Data provided by CoinGecko
+            </footer>
+          </div>
+        </WalletProviders>
       </body>
     </html>
   );

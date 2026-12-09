@@ -20,7 +20,7 @@ export function journalPath(): string {
 export async function readJournal(): Promise<JournalEntry[]> {
   return locked(async () => {
     try {
-      const raw = await readFile(journalPath(), "utf8");
+      const raw = await readFile(/*turbopackIgnore: true*/ journalPath(), "utf8");
       const parsed = JSON.parse(raw) as unknown;
       return Array.isArray(parsed) ? (parsed as JournalEntry[]) : [];
     } catch (error) {
@@ -33,16 +33,16 @@ export async function readJournal(): Promise<JournalEntry[]> {
 export async function appendJournal(entry: JournalEntry): Promise<void> {
   return locked(async () => {
     const file = journalPath();
-    await mkdir(path.dirname(file), { recursive: true });
+    await mkdir(/*turbopackIgnore: true*/ path.dirname(file), { recursive: true });
     let current: JournalEntry[] = [];
     try {
-      const raw = await readFile(file, "utf8");
+      const raw = await readFile(/*turbopackIgnore: true*/ file, "utf8");
       const parsed = JSON.parse(raw) as unknown;
       if (Array.isArray(parsed)) current = parsed as JournalEntry[];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     current.unshift(entry);
-    await writeFile(file, JSON.stringify(current, null, 2));
+    await writeFile(/*turbopackIgnore: true*/ file, JSON.stringify(current, null, 2));
   });
 }

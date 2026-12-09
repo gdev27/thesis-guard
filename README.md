@@ -15,6 +15,8 @@ npm run check-secrets
 
 Journal entries live in gitignored `data/journal.json`.
 
+Sizing is deterministic: `notional = equity * riskPct / (abs(entry - invalidation) / entry)`, with `riskPct` as a fraction of equity (the form collects risk percent and divides by 100). Jupiter price impact and 8h funding, times three prints, are attached when those sources return. Without `LLM_API_KEY`, rules, sizing, and the journal still run. With a key, the model may only write an adversarial memo from the packet. The citation checker rejects any number that is not in the cited evidence, retries once, then fails closed and withholds the memo.
+
 ## How CoinGecko API is used
 
 | Endpoint | Why |
@@ -22,7 +24,8 @@ Journal entries live in gitignored `data/journal.json`.
 | `/simple/price` | Spot + 24h change |
 | `/derivatives` | Funding + OI; cross-sectional OI percentile |
 | `/insights` | CoinGecko AI coin insights (quoted, not invented) |
-| `/onchain/networks/solana/tokens/{mint}/info` | Security / GT metadata |
+| `/onchain/networks/solana/tokens/{mint}` | Onchain price, reserve, volume |
+| `/onchain/networks/solana/tokens/{mint}/info` | Security, holders, categories when present |
 | `/onchain/.../top_holders` | Concentration |
 | `/onchain/.../pools` + `/trades` | Liquidity + buy/sell imbalance |
 | `/onchain/wallets/{address}/pnl` | Journal PnL attach |

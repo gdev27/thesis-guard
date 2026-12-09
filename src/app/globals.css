@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090b;
-  --foreground: #fafafa;
+  --background: #090b10;
+  --foreground: #e6e0d2;
+  --muted: #8d8778;
+  --paper: #12161f;
+  --line: rgba(230, 224, 210, 0.12);
+  --amber: #e4b15a;
+  --cyan: #8fd0c4;
+  --danger: #e26a58;
+  --ok: #9cbe86;
 }
 
 @theme inline {
@@ -13,14 +20,31 @@
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(1000px 420px at 0% -10%, rgba(228, 177, 90, 0.07), transparent 45%),
+    var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), Georgia, serif;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
 }
 
 .wallet-adapter-button {
-  background-color: #a78bfa !important;
-  color: #000 !important;
-  font-weight: 600 !important;
-  border-radius: 0.75rem !important;
+  height: 36px !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  border: 1px solid var(--line) !important;
+  color: var(--foreground) !important;
+  font-family: var(--font-geist-mono), ui-monospace, monospace !important;
+  font-size: 12px !important;
+  letter-spacing: 0.06em !important;
+  padding: 0 14px !important;
+}
+
+.wallet-adapter-button:hover {
+  background: rgba(228, 177, 90, 0.1) !important;
 }

@@ -1,4 +1,5 @@
 import { isSolAsset, resolveAssetInput, WSOL_MINT } from "./asset";
+import { crossSectionalPercentile } from "./stats";
 import { cgFetch, coingeckoConfigured } from "./coingecko";
 import { formatNum } from "./numbers";
 import type { EvidenceGap, EvidenceItem, EvidencePacket, ResolvedAsset, ThesisInput } from "./types";
@@ -120,6 +121,11 @@ function readSymbol(payload: unknown): string | null {
   return str(attributesOf(payload)?.symbol);
 }
 
+function hasCategories(info: unknown): boolean {
+  const categories = attributesOf(info)?.categories;
+  return Array.isArray(categories) && categories.some((name) => typeof name === "string" && name.trim() !== "");
+}
+
 function readDecimals(info: unknown, data: unknown, mint: string): number | null {
   const fromInfo = attributesOf(info)?.decimals;
   const fromData = attributesOf(data)?.decimals;
@@ -161,6 +167,23 @@ function addDerivatives(items: EvidenceItem[], payload: unknown, coinId: string 
     pushNum(items, `${prefix}.volume_24h`, "/derivatives", `${market} volume`, row.volume_24h, extra);
     pushNum(items, `${prefix}.basis`, "/derivatives", `${market} basis`, row.basis, extra);
   });
+  const openInterest = perps
+    .map((row) => num(row.open_interest)?.n)
+    .filter((value): value is number => value != null);
+  const primaryOi = num(perps[0]?.open_interest)?.n;
+  if (primaryOi != null && openInterest.length >= 2) {
+    const percentile = crossSectionalPercentile(primaryOi, openInterest);
+    if (percentile != null) {
+      items.push(
+        evidenceItem({
+          id: "deriv.primary.oi_percentile",
+          source: "/derivatives",
+          label: "open interest percentile",
+          raw: formatNum(percentile),
+        }),
+      );
+    }
+  }
 }
 
 function addInsights(items: EvidenceItem[], payload: unknown) {
@@ -485,6 +508,7 @@ export async function fetchEvidence(assetInput: string, wallet: string | null): 
     if (isRecord(coin)) coinId = str(coin.id);
   }
 
+  const needCoinCategories = !hasCategories(tokenInfo);
   const [simplePrice, derivatives, insights, coinPayload] = await Promise.all([
     coinId
       ? attempt("/simple/price", gaps, () =>
@@ -516,7 +540,7 @@ export async function fetchEvidence(assetInput: string, wallet: string | null): 
           cgFetch("/insights", { searchParams: { coin_id: coinId, per_page: 5 } }),
         )
       : Promise.resolve(null),
-    coinId
+    coinId && needCoinCategories
       ? attempt(`/coins/${coinId}`, gaps, () => cgFetch(`/coins/${coinId}`, { searchParams: COIN_QUERY }))
       : Promise.resolve(coin),
   ]);
