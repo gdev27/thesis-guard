@@ -43,3 +43,12 @@ Sizing is deterministic: `notional = equity * riskPct / (abs(entry - invalidatio
 2. Run stress-test → show sizing (code) + rule-based counterpoints.
 3. Show evidence ids; if LLM key set, show citation-linked memo.
 4. Open journal entry; optionally attach wallet PnL.
+
+## Screenshots
+
+Add 2–4 captures under `docs/` before submission:
+
+- `docs/01-thesis-form.png`
+- `docs/02-rules-and-sizing.png`
+- `docs/03-evidence-memo.png`
+- `docs/04-journal.png`

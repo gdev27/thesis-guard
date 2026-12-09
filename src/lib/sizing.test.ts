@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkCitations } from "./citation";
+import { impactFromOrder } from "./jupiter";
 import { fundingDragUsd, sizePosition } from "./sizing";
 import type { AdversarialMemo, EvidencePacket } from "./types";
 
@@ -19,7 +20,19 @@ describe("sizePosition", () => {
   });
 });
 
-describe("fundingDragUsd", () => {
+describe("impactFromOrder", () => {
+  it("treats Jupiter priceImpact as percentage points", () => {
+    const impact = impactFromOrder(2000, { priceImpact: -0.1 });
+    expect(impact.priceImpactRatio).toBeCloseTo(0.001);
+    expect(impact.impactUsd).toBeCloseTo(2);
+  });
+
+  it("falls back to the decimal priceImpactPct ratio", () => {
+    const impact = impactFromOrder(2000, { priceImpactPct: "0.001" });
+    expect(impact.priceImpactPctPoints).toBeNull();
+    expect(impact.impactUsd).toBeCloseTo(2);
+  });
+});
   it("computes 24h drag", () => {
     const d = fundingDragUsd(3000, 0.0001, "long", 3);
     expect(d.payer).toBe("long");
