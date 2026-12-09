@@ -187,6 +187,12 @@ export async function analyzeThesis(
   const memo = await writeMemo(thesis, packet, deps);
   const journalId = crypto.randomUUID();
   const result: AnalysisResult = { thesis, evidence: packet, sizing, rules, memo, journalId, desk };
-  if (options.persist !== false) await deps.saveJournal(toJournalEntry(result));
+  if (options.persist !== false) {
+    try {
+      await deps.saveJournal(toJournalEntry(result));
+    } catch {
+      // A hosted disk can be read-only. The browser journal still keeps the check.
+    }
+  }
   return result;
 }
