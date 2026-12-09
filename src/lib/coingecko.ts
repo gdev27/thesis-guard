@@ -1,6 +1,10 @@
 const BASE = "https://pro-api.coingecko.com/api/v3";
 const cache = new Map<string, { expires: number; data: unknown }>();
 
+export function coingeckoConfigured(): boolean {
+  return Boolean(process.env.COINGECKO_API_KEY);
+}
+
 function key() {
   const k = process.env.COINGECKO_API_KEY;
   if (!k) throw new Error("COINGECKO_API_KEY is not set");
@@ -9,9 +13,9 @@ function key() {
 
 export async function cgFetch<T>(
   path: string,
-  opts?: { ttlMs?: number; searchParams?: Record<string, string | number | undefined> },
+  opts?: { ttlMs?: number; searchParams?: Record<string, string | number | boolean | undefined> },
 ): Promise<T> {
-  const url = new URL(`${BASE}${path}`);
+  const url = new URL(path.startsWith("http") ? path : `${BASE}${path}`);
   for (const [k, v] of Object.entries(opts?.searchParams ?? {})) {
     if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
   }
@@ -20,11 +24,16 @@ export async function cgFetch<T>(
   if (hit && hit.expires > Date.now()) return hit.data as T;
   const res = await fetch(url, {
     headers: { accept: "application/json", "x-cg-pro-api-key": key() },
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`CoinGecko ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = (await res.json()) as T;
   cache.set(url.toString(), { expires: Date.now() + ttl, data });
   return data;
+}
+
+export function clearCoingeckoCache(): void {
+  cache.clear();
 }
 
 export function simplePrice(ids: string[]) {

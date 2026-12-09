@@ -1,41 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { fundingDragVsOneR, positionSize } from "./sizing";
-import { validateClaims } from "./citation";
+import { checkCitations } from "./citation";
+import { fundingDragUsd, sizePosition } from "./sizing";
+import type { AdversarialMemo, EvidencePacket } from "./types";
 
-describe("positionSize", () => {
-  it("sizes from stop distance", () => {
-    const s = positionSize({
+describe("sizePosition", () => {
+  it("sizes from stop distance with fractional riskPct", () => {
+    const s = sizePosition({
       equity: 10_000,
-      riskPct: 1.5,
+      riskPct: 0.015,
       entry: 100,
       invalidation: 95,
-      direction: "long",
       target: 110,
     });
     expect(s.riskUsd).toBeCloseTo(150);
-    expect(s.stopDistancePct).toBeCloseTo(0.05);
+    expect(s.stopFrac).toBeCloseTo(0.05);
     expect(s.notional).toBeCloseTo(3000);
     expect(s.rewardRisk).toBeCloseTo(2);
   });
 });
 
-describe("fundingDragVsOneR", () => {
-  it("ratios drag", () => {
-    expect(fundingDragVsOneR(3000, 0.0001, 24, 150)).toBeCloseTo((3000 * 0.0001 * 24) / 150);
+describe("fundingDragUsd", () => {
+  it("computes 24h drag", () => {
+    const d = fundingDragUsd(3000, 0.0001, "long", 3);
+    expect(d.payer).toBe("long");
+    expect(d.drag24hUsd).toBeCloseTo(3000 * 0.0001 * 3);
   });
 });
 
-describe("validateClaims", () => {
+describe("checkCitations", () => {
   it("rejects uncited numbers", () => {
-    const evidence = [{ id: "a", value: 12.5 }];
-    const { ok, rejected } = validateClaims(
-      [
-        { text: "OI percentile is 12.5", evidenceIds: ["a"] },
-        { text: "Funding is 99.9", evidenceIds: ["a"] },
+    const packet: EvidencePacket = {
+      generatedAt: new Date().toISOString(),
+      asset: {
+        input: "solana",
+        mint: "So11111111111111111111111111111111111111112",
+        coinId: "solana",
+        symbol: "SOL",
+        decimals: 9,
+      },
+      items: [
+        {
+          id: "a",
+          source: "test",
+          label: "oi",
+          value: 12.5,
+          text: "oi percentile 12.5",
+        },
       ],
-      evidence,
-    );
-    expect(ok).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
+      gaps: [],
+    };
+    const memo: AdversarialMemo = {
+      summary: "Crowding at 12.5",
+      claims: [
+        { id: "c1", text: "OI percentile is 12.5", citations: ["a"] },
+        { id: "c2", text: "Funding is 99.9", citations: ["a"] },
+      ],
+    };
+    const check = checkCitations(memo, packet);
+    expect(check.ok).toBe(false);
+    expect(check.errors.some((e) => e.includes("99.9"))).toBe(true);
   });
 });
