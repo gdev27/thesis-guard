@@ -66,6 +66,34 @@ export type SizingResult = {
 
 export type RuleSeverity = "pass" | "warn" | "block";
 
+export type VerdictLevel = "block" | "watch" | "clear";
+
+export const TRADE_OUTCOMES = ["open", "stopped", "target", "passed"] as const;
+
+export type TradeOutcome = (typeof TRADE_OUTCOMES)[number];
+
+export type ExplainedRule = {
+  id: string;
+  severity: RuleSeverity;
+  title: string;
+  detail: string;
+};
+
+export type WalletBook = {
+  connected: boolean;
+  realizedPnlUsd: number | null;
+  unrealizedPnlUsd: number | null;
+  note: string;
+};
+
+export type Desk = {
+  level: VerdictLevel;
+  reason: string;
+  positionSentence: string;
+  rules: ExplainedRule[];
+  wallet: WalletBook;
+};
+
 export type RuleFinding = {
   id: string;
   severity: RuleSeverity;
@@ -91,6 +119,12 @@ export type MemoOutcome =
   | { status: "rejected"; memo: null; errors: string[]; attempts: number }
   | { status: "error"; memo: null; errors: string[]; attempts: number };
 
+export type WatchFingerprint = {
+  verdict: VerdictLevel;
+  blockIds: string[];
+  spot: string | null;
+};
+
 export type JournalEntry = {
   id: string;
   createdAt: string;
@@ -110,6 +144,17 @@ export type JournalEntry = {
   rules: { id: string; severity: RuleSeverity; title: string }[];
   memoStatus: MemoOutcome["status"];
   memoSummary: string | null;
+  /** Present on checks filed after the decision desk. Older rows omit these. */
+  verdict?: VerdictLevel;
+  verdictReason?: string;
+  positionSentence?: string;
+  explainedRules?: ExplainedRule[];
+  walletBook?: WalletBook;
+  outcome?: TradeOutcome | null;
+  parentId?: string | null;
+  previousVerdict?: VerdictLevel | null;
+  fingerprint?: WatchFingerprint;
+  decisionNote?: string | null;
 };
 
 export type AnalysisResult = {
@@ -119,4 +164,5 @@ export type AnalysisResult = {
   rules: RuleFinding[];
   memo: MemoOutcome;
   journalId: string;
+  desk: Desk;
 };

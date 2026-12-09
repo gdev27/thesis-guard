@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "ThesisGuard",
-  description: "Deterministic evidence, sizing, and an adversarial memo for a Solana thesis.",
+  description: "File a thesis once. The agent rechecks it against CoinGecko and stages a reduce only for you to sign.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -18,9 +18,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <WalletProviders>
           <div className="flex min-h-full flex-1 flex-col">
             {children}
-            <footer className="border-t border-[var(--line)] px-6 py-4 text-center font-mono text-[11px] tracking-[0.18em] text-[var(--muted)] uppercase">
-              Data provided by CoinGecko
-            </footer>
+            <footer className="site-foot">Data provided by CoinGecko</footer>
           </div>
         </WalletProviders>
       </body>

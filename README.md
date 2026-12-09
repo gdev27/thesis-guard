@@ -13,9 +13,13 @@ npm test
 npm run check-secrets
 ```
 
-Journal entries live in gitignored `data/journal.json`.
+The journal lives in the browser and is mirrored to `data/journal.json` when that file can be written. A hosted demo does not depend on a writable disk.
 
 Sizing is deterministic: `notional = equity * riskPct / (abs(entry - invalidation) / entry)`, with `riskPct` as a fraction of equity (the form collects risk percent and divides by 100). Jupiter price impact and 8h funding, times three prints, are attached when those sources return. Without `LLM_API_KEY`, rules, sizing, and the journal still run. With a key, the model may only write an adversarial memo from the packet. The citation checker rejects any number that is not in the cited evidence, retries once, then fails closed and withholds the memo.
+
+## Host
+
+`npm run dev` keeps the journal on this machine. `npx vercel` publishes the app. Set `COINGECKO_API_KEY` and, if you want the memo, `LLM_API_KEY` and `LLM_MODEL` on the host.
 
 ## How CoinGecko API is used
 
@@ -39,10 +43,9 @@ Sizing is deterministic: `notional = equity * riskPct / (abs(entry - invalidatio
 
 ## Demo script (< 3 min)
 
-1. Enter SOL long thesis with entry/invalidation/risk %.
-2. Run stress-test → show sizing (code) + rule-based counterpoints.
-3. Show evidence ids; if LLM key set, show citation-linked memo.
-4. Open journal entry; optionally attach wallet PnL.
+1. Tap **Crossed stop**. The long is entered at 500 with the stop at 400, so live spot is already through the invalidation.
+2. Run guard. The verdict is Block, and **Sign the reduce** is on the report. Signing does not send the transaction. The memo appears only when a model key is set and the citation check passes.
+3. Leave this with the agent. The watch rechecks about once a minute while this report is open. It pauses when the tab is hidden and stops when the tab closes. Check now. An unchanged market does not add a journal row.
 
 ## Screenshots
 

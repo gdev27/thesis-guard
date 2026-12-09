@@ -6,6 +6,8 @@ import { completeMemo, llmConfigured, MEMO_SYSTEM, memoPrompt, parseMemo } from 
 import { formatNum } from "./numbers";
 import { evaluateRules } from "./rules";
 import { fundingDragUsd, sizePosition } from "./sizing";
+import { buildDesk } from "./verdict";
+import { toJournalEntry } from "./watch";
 import type {
   AnalysisResult,
   EvidencePacket,
@@ -84,6 +86,7 @@ export async function analyzeThesis(
     complete: completeMemo,
     saveJournal: appendJournal,
   },
+  options: { persist?: boolean } = {},
 ): Promise<AnalysisResult> {
   let packet = appendThesisFacts(await deps.loadEvidence(thesis.asset, thesis.wallet), thesis);
   const sized = sizePosition(thesis);
@@ -180,28 +183,10 @@ export async function analyzeThesis(
   }
 
   const rules = evaluateRules(thesis, packet, sizing);
+  const desk = buildDesk(thesis, packet, sizing, rules);
   const memo = await writeMemo(thesis, packet, deps);
   const journalId = crypto.randomUUID();
-  await deps.saveJournal({
-    id: journalId,
-    createdAt: new Date().toISOString(),
-    asset: thesis.asset,
-    symbol: packet.asset.symbol,
-    side: thesis.side,
-    entry: thesis.entry,
-    invalidation: thesis.invalidation,
-    target: thesis.target,
-    equity: thesis.equity,
-    riskPercent: thesis.riskPercent,
-    thesis: thesis.thesis,
-    wallet: thesis.wallet,
-    notional: sizing.notional,
-    fundingDrag24hUsd: sizing.fundingDrag24hUsd,
-    jupiterImpactUsd: sizing.jupiter?.impactUsd ?? null,
-    rules: rules.map((rule) => ({ id: rule.id, severity: rule.severity, title: rule.title })),
-    memoStatus: memo.status,
-    memoSummary: memo.memo?.summary ?? null,
-  });
-
-  return { thesis, evidence: packet, sizing, rules, memo, journalId };
+  const result: AnalysisResult = { thesis, evidence: packet, sizing, rules, memo, journalId, desk };
+  if (options.persist !== false) await deps.saveJournal(toJournalEntry(result));
+  return result;
 }

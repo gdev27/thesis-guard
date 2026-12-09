@@ -6,8 +6,8 @@ import { analyzeThesis } from "./analyze";
 import { WSOL_MINT } from "./asset";
 import { checkCitations } from "./citation";
 import { assembleEvidence, evidenceItem } from "./evidence";
-import { readJournal } from "./journal";
-import type { AdversarialMemo, EvidencePacket, ThesisInput } from "./types";
+import { deleteJournal, readJournal, updateJournal } from "./journal";
+import type { AdversarialMemo, EvidencePacket, ThesisInput, TradeOutcome } from "./types";
 
 const thesis: ThesisInput = {
   asset: "SOL",
@@ -211,5 +211,34 @@ describe("journal", () => {
     expect(rows[0]?.symbol).toBe("SOL");
     expect(rows[0]?.notional).toBeCloseTo(2000);
     expect(rows[0]?.memoStatus).toBe("skipped");
+  });
+
+  it("stores a reopenable verdict and updates the outcome", async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "thesis-guard-"));
+    process.env.JOURNAL_PATH = path.join(dir, "journal.json");
+    await analyzeThesis(thesis, {
+      loadEvidence: async () => packet(),
+      quote: async () => {
+        throw new Error("quote offline");
+      },
+      llmEnabled: () => false,
+      complete: async () => {
+        throw new Error("no");
+      },
+      saveJournal: (await import("./journal")).appendJournal,
+    });
+    const [row] = await readJournal();
+    expect(row?.verdict).toMatch(/block|watch|clear/);
+    expect(row?.positionSentence).toMatch(/This size loses/);
+    expect(row?.explainedRules?.length).toBeGreaterThan(0);
+    expect(row?.outcome).toBe("open");
+    expect(row?.walletBook?.connected).toBe(false);
+    const updated = await updateJournal(row?.id ?? "", "stopped");
+    expect(updated?.outcome).toBe("stopped");
+    expect((await readJournal())[0]?.outcome).toBe("stopped");
+    expect(await deleteJournal(row?.id ?? "")).toBe(true);
+    expect(await readJournal()).toHaveLength(0);
+    expect(await updateJournal(row?.id ?? "", "open")).toBeNull();
+    await expect(updateJournal("missing", "nope" as TradeOutcome)).rejects.toThrow(/Outcome/);
   });
 });

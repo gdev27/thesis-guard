@@ -1,5 +1,18 @@
-const BASE = "https://pro-api.coingecko.com/api/v3";
 const cache = new Map<string, { expires: number; data: unknown }>();
+
+function coinGeckoConfig() {
+  const plan = (process.env.COINGECKO_API_PLAN || "demo").toLowerCase();
+  if (plan === "pro") {
+    return {
+      base: "https://pro-api.coingecko.com/api/v3",
+      header: "x-cg-pro-api-key",
+    };
+  }
+  return {
+    base: "https://api.coingecko.com/api/v3",
+    header: "x-cg-demo-api-key",
+  };
+}
 
 export function coingeckoConfigured(): boolean {
   return Boolean(process.env.COINGECKO_API_KEY);
@@ -15,7 +28,8 @@ export async function cgFetch<T>(
   path: string,
   opts?: { ttlMs?: number; searchParams?: Record<string, string | number | boolean | undefined> },
 ): Promise<T> {
-  const url = new URL(path.startsWith("http") ? path : `${BASE}${path}`);
+  const { base, header } = coinGeckoConfig();
+  const url = new URL(path.startsWith("http") ? path : `${base}${path}`);
   for (const [k, v] of Object.entries(opts?.searchParams ?? {})) {
     if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
   }
@@ -23,7 +37,7 @@ export async function cgFetch<T>(
   const hit = cache.get(url.toString());
   if (hit && hit.expires > Date.now()) return hit.data as T;
   const res = await fetch(url, {
-    headers: { accept: "application/json", "x-cg-pro-api-key": key() },
+    headers: { accept: "application/json", [header]: key() },
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`CoinGecko ${res.status}: ${(await res.text()).slice(0, 200)}`);

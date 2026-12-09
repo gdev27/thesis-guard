@@ -20,6 +20,8 @@ type OrderResponse = {
   priceImpactPct?: string;
   inAmount?: string;
   outAmount?: string;
+  transaction?: string;
+  requestId?: string;
   error?: string;
   message?: string;
 };
@@ -77,8 +79,10 @@ export async function fetchJupiterQuote(input: {
   url.searchParams.set("inputMint", inputMint);
   url.searchParams.set("outputMint", outputMint);
   url.searchParams.set("amount", amount);
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (process.env.JUPITER_API_KEY) headers["x-api-key"] = process.env.JUPITER_API_KEY;
   const res = await fetch(url, {
-    headers: { accept: "application/json" },
+    headers,
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
   });
@@ -89,6 +93,49 @@ export async function fetchJupiterQuote(input: {
   const impact = impactFromOrder(input.notional, body);
   return {
     ...impact,
+    inAmount: body.inAmount ?? amount,
+    outAmount: body.outAmount ?? "",
+    inputMint,
+    outputMint,
+  };
+}
+
+export async function fetchReduceOrder(input: {
+  side: Side;
+  mint: string;
+  decimals: number;
+  notional: number;
+  priceUsd: number;
+  taker: string;
+}): Promise<{
+  transaction: string;
+  requestId: string;
+  inAmount: string;
+  outAmount: string;
+  inputMint: string;
+  outputMint: string;
+}> {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(input.taker)) throw new Error("Wallet address is invalid");
+  const { inputMint, outputMint } = quoteMints(input.side, input.mint);
+  const amount = quoteAmount(input);
+  const url = new URL(ORDER_URL);
+  url.searchParams.set("inputMint", inputMint);
+  url.searchParams.set("outputMint", outputMint);
+  url.searchParams.set("amount", amount);
+  url.searchParams.set("taker", input.taker);
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (process.env.JUPITER_API_KEY) headers["x-api-key"] = process.env.JUPITER_API_KEY;
+  const res = await fetch(url, {
+    headers,
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as OrderResponse;
+  if (!res.ok) throw new Error(body.error || body.message || `Jupiter ${res.status}`);
+  if (!body.transaction || !body.requestId) throw new Error("Jupiter returned a quote without a transaction to sign");
+  return {
+    transaction: body.transaction,
+    requestId: body.requestId,
     inAmount: body.inAmount ?? amount,
     outAmount: body.outAmount ?? "",
     inputMint,

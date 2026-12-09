@@ -306,57 +306,85 @@ function addTrades(items: EvidenceItem[], payload: unknown) {
   });
 }
 
-function collectKeyed(
-  node: unknown,
-  keys: Set<string>,
-  out: { key: string; raw: string }[],
-  limit: number,
-) {
-  if (out.length >= limit || node == null) return;
+const PNL_KEYS = [
+  "realized_pnl_usd",
+  "unrealized_pnl_usd",
+  "total_pnl_usd",
+  "total_buy_usd",
+  "total_sell_usd",
+  "realized_pnl_percentage",
+  "unrealized_pnl_percentage",
+] as const;
+
+function pnlTokenAddress(row: Record<string, unknown>): string | null {
+  return str(row.token_address) ?? str(row.token_mint) ?? str(row.mint) ?? str(row.address);
+}
+
+function tradeTokenAddress(row: Record<string, unknown>): string | null {
+  return str(row.token_address) ?? str(row.token_mint) ?? str(row.mint);
+}
+
+function readPnl(row: Record<string, unknown>, key: string): { n: number; raw: string } | null {
+  const direct = num(row[key]);
+  if (direct) return direct;
+  for (const value of Object.values(row)) {
+    if (!isRecord(value)) continue;
+    const nested = num(value[key]);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+function rowHasPnl(row: Record<string, unknown>): boolean {
+  return PNL_KEYS.some((key) => readPnl(row, key));
+}
+
+function collectPnlRows(node: unknown, out: Record<string, unknown>[], seen: WeakSet<object>, depth: number) {
+  if (depth > 8 || node == null || typeof node !== "object") return;
+  if (seen.has(node)) return;
+  seen.add(node);
   if (Array.isArray(node)) {
-    for (const entry of node.slice(0, 30)) collectKeyed(entry, keys, out, limit);
+    for (const entry of node) collectPnlRows(entry, out, seen, depth + 1);
     return;
   }
   if (!isRecord(node)) return;
-  for (const [key, value] of Object.entries(node)) {
-    if (out.length >= limit) return;
-    if (keys.has(key)) {
-      const parsed = num(value);
-      if (parsed) out.push({ key, raw: parsed.raw });
-    } else {
-      collectKeyed(value, keys, out, limit);
-    }
-  }
+  if (pnlTokenAddress(node) && rowHasPnl(node)) out.push(node);
+  for (const value of Object.values(node)) collectPnlRows(value, out, seen, depth + 1);
 }
 
-function addWallet(items: EvidenceItem[], pnl: unknown, trades: unknown, mint: string) {
-  const pnlKeys = new Set([
-    "realized_pnl_usd",
-    "unrealized_pnl_usd",
-    "total_pnl_usd",
-    "total_buy_usd",
-    "total_sell_usd",
-    "realized_pnl_percentage",
-    "unrealized_pnl_percentage",
-  ]);
-  const preferred: { key: string; raw: string }[] = [];
-  const objects = rowsOf(pnl);
-  const matched = objects.filter((row) => {
-    const address = str(row.token_address) ?? str(row.address);
-    return address === mint;
-  });
-  collectKeyed(matched.length ? matched : pnl, pnlKeys, preferred, 8);
-  preferred.forEach((row, index) => {
-    items.push(
-      evidenceItem({
-        id: `wallet.pnl.${index}.${row.key}`,
-        source: "/onchain/wallets/{address}/pnl",
-        label: `wallet ${row.key}`,
-        raw: row.raw,
-      }),
-    );
-  });
-  const tradeRows = rowsOf(trades).slice(0, 5);
+function addWallet(items: EvidenceItem[], gaps: EvidenceGap[], pnl: unknown, trades: unknown, mint: string) {
+  if (pnl != null) {
+    const rows: Record<string, unknown>[] = [];
+    collectPnlRows(pnl, rows, new WeakSet(), 0);
+    const matched = rows.filter((row) => pnlTokenAddress(row) === mint);
+    if (matched.length === 0) {
+      gaps.push({ source: "wallet.pnl", error: "no PnL row for this mint" });
+    } else {
+      const seen = new Set<string>();
+      for (const row of matched) {
+        for (const key of PNL_KEYS) {
+          if (seen.has(key)) continue;
+          const parsed = readPnl(row, key);
+          if (!parsed) continue;
+          seen.add(key);
+          items.push(
+            evidenceItem({
+              id: `wallet.pnl.${key}`,
+              source: "/onchain/wallets/{address}/pnl",
+              label: `wallet ${key.replace(/_/g, " ")}`,
+              raw: parsed.raw,
+            }),
+          );
+        }
+      }
+    }
+  }
+  const tradeRows = rowsOf(trades)
+    .filter((row) => {
+      const address = tradeTokenAddress(row);
+      return address == null || address === mint;
+    })
+    .slice(0, 5);
   tradeRows.forEach((row, index) => {
     pushNum(
       items,
@@ -399,7 +427,7 @@ export function assembleEvidence(
   addPools(items, sources.pools);
   addTrades(items, sources.trades);
   addCoinCategories(items, sources.coin);
-  addWallet(items, sources.walletPnl, sources.walletTrades, asset.mint);
+  addWallet(items, gaps, sources.walletPnl, sources.walletTrades, asset.mint);
   if (!items.some((item) => item.id.startsWith("category."))) {
     gaps.push({ source: "categories", error: "not available for this asset" });
   }

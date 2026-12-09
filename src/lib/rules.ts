@@ -85,6 +85,19 @@ export function evaluateRules(
     );
   }
 
+  if (spot && typeof spot.value === "number") {
+    const crossed = thesis.side === "long" ? spot.value <= thesis.invalidation : spot.value >= thesis.invalidation;
+    rules.push(
+      finding(
+        "spot_vs_stop",
+        crossed ? "block" : "pass",
+        crossed ? "Spot has crossed the invalidation" : "Spot is still on the safe side of invalidation",
+        `Spot ${quoted(spot)}. Invalidation ${invalidation}.`,
+        [spot.id, "thesis.invalidation"],
+      ),
+    );
+  }
+
   const funding = findItem(packet, "deriv.primary.funding_rate");
   const drag = findItem(packet, "sizing.funding_drag_24h");
   if (funding && drag && sizing.fundingDrag24hUsd != null && riskUsd) {
@@ -301,6 +314,24 @@ export function evaluateRules(
         "Latest insights do not flag theft or impersonation",
         "No scam, exploit, hack, rug, or impersonation language in the sampled insights.",
         packet.items.filter((item) => item.id.startsWith("insight.")).map((item) => item.id),
+      ),
+    );
+  }
+
+  const unrealized = findItem(packet, "wallet.pnl.unrealized_pnl_usd");
+  if (unrealized && typeof unrealized.value === "number") {
+    const riskUsdN = thesis.equity * thesis.riskPct;
+    const loss = unrealized.value < 0 ? Math.abs(unrealized.value) : 0;
+    const severity = loss > riskUsdN ? "warn" : "pass";
+    rules.push(
+      finding(
+        "wallet_book",
+        severity,
+        severity === "warn"
+          ? "Unrealized loss exceeds this trade's risk"
+          : "Unrealized PnL is inside this trade's risk",
+        `unrealized ${quoted(unrealized)} versus risk usd ${quoted(findItem(packet, "thesis.risk_usd"))}.`,
+        ["wallet.pnl.unrealized_pnl_usd", "thesis.risk_usd"],
       ),
     );
   }
