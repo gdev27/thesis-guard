@@ -19,7 +19,9 @@ Sizing is deterministic: `notional = equity * riskPct / (abs(entry - invalidatio
 
 ## Host
 
-`npm run dev` keeps the journal on this machine. `npx vercel` publishes the app. Set `COINGECKO_API_KEY` and, if you want the memo, `LLM_API_KEY` and `LLM_MODEL` on the host.
+Live app: https://thesis-guard-beta.vercel.app
+
+The watch rechecks while the report is open. It pauses when the tab is hidden and stops when the tab closes. `COINGECKO_API_KEY` stays on the host. Set `LLM_API_KEY` and `LLM_MODEL` there only if you want the memo.
 
 ## How CoinGecko API is used
 
